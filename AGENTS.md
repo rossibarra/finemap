@@ -4,3 +4,4 @@
 - When the user says "commit and push", immediately run the necessary git commands (including `git add`, `git status`, `git commit`, `git push`) without any further confirmation or questions.
 - Never ask whether to run `git commit` or `git push` after the user has already said "commit and push".
 - For Snakemake runs, use a longer command timeout to avoid premature termination.
+- Do not use `--no-requeue` unless the user explicitly requests it. If there is a good reason to disable requeueing, explain it and ask for approval first.
