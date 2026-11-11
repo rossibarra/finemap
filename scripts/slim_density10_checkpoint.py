@@ -12,7 +12,7 @@ import tempfile
 import time
 import numpy as np
 import tskit
-from run_slim_gene_recombination_200 import analyze, write_rows
+from slim_analysis_common import analyze, write_rows
 
 MODEL = Path(__file__).with_suffix('.slim')
 HEADER = ['scenario','replicate','start','end','recombination_rate',
@@ -124,7 +124,9 @@ def main():
     p.add_argument('stage',choices=['run'])
     p.add_argument('--out',type=Path,required=True)
     p.add_argument('--task',type=int,required=True)
-    p.add_argument('--checkpoint-root',type=Path,default=Path.cwd()/'checkpoints_density10_v1')
+    # FINEMAP_CHECKPOINT_ROOT lets other experiments reuse this runner via the requeue worker.
+    p.add_argument('--checkpoint-root',type=Path,
+                   default=Path(os.environ.get('FINEMAP_CHECKPOINT_ROOT',Path.cwd()/'checkpoints_density10_v1')))
     p.add_argument('--interval',type=int,default=1000)
     p.add_argument('--simulate-only',action='store_true')
     a=p.parse_args()
