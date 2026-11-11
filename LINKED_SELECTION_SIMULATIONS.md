@@ -11,6 +11,10 @@ Each simulation pairs two maps that have **identical genetic length in every 1 M
 
 The two maps share the genes, the selection model and the per-Mb cM. Any difference in diversity between them therefore comes from the fine-scale placement of crossovers relative to genes.
 
+The Mimulus comparison is motivated by Madrigal Roca & Kelly (2026), who found strong linked selection on silent variation within *Mimulus guttatus* genes: synonymous polymorphism tracks nonsynonymous polymorphism, and both fall as intragenic recombination declines. If crossovers cluster at the 5′ ends of genes, linked selection should vary *along* a gene, not just between genes. Synonymous diversity should then be highest near the TSS, where recombination is highest, and fall toward the 3′ end. The diffuse map predicts a flat profile. The [synonymous diversity analysis](#synonymous-diversity-along-genes) tests this.
+
+> Madrigal Roca LJ, Kelly JK. 2026. The dynamics of silent variation in *Mimulus guttatus*: codon usage bias and linked selection. bioRxiv. [doi.org/10.64898/2026.05.18.725996](https://doi.org/10.64898/2026.05.18.725996)
+
 ## Simulated chromosome
 
 ![Mimulus recombination model](results/slim_mimulus_recombination_cartoon.png)
@@ -55,6 +59,19 @@ The Mimulus map places the gene profile from panel A around every gene. Within e
 3. Overlay neutral mutations with msprime (JC69 model): synonymous sites in genes at 0.25μ and intergenic sites at μ.
 4. Compute π separately for synonymous, intergenic and nonsynonymous (the SLiM mutations) sites in 1,000 windows of 10 kb. Each class is normalized by its own number of opportunities. The window's mean recombination rate is reported with it.
 
+## Synonymous diversity along genes
+
+For each replicate, [slim_syn_gene_profile.py](scripts/slim_syn_gene_profile.py) computes synonymous π in 100 bp bins from each gene's TSS to its TES (50 bins per gene). It reuses the replicate's own sample, recapitation and synonymous mutations, and its totals match the runner's 10 kb windows exactly. Genes are grouped by the gene density of their Mb:
+
+- **Gene-dense:** 30–40 genes per Mb. These Mb have high cM, and under the Mimulus map most of their crossovers fall near genes.
+- **Gene-sparse:** 4–18 genes per Mb.
+
+Bins are first averaged over the genes in each group within a replicate. [plot_slim_syn_gene_profile.R](scripts/plot_slim_syn_gene_profile.R) then fits a GAM of π<sub>syn</sub> on distance from the TSS for each condition, with 95% bands from resampling replicates.
+
+*Figure pending:* the runs submitted on 2026-11-11 are still in progress, and `results/linked_selection_syn_gene_profile.png` will be added here when they finish.
+
+## Run details
+
 **Checkpointing.** Each run saves an immutable, checksummed tree-sequence checkpoint every 1,000 generations, so a run preempted on the Slurm `low` partition resumes from its last checkpoint. Each segment between checkpoints uses a deterministic seed derived from the run seed and the generation. Results are reproducible, but they do not follow the same random-number trajectory as an uninterrupted run.
 
 ## Files
@@ -67,6 +84,8 @@ The Mimulus map places the gene profile from panel A around every gene. Within e
 | [scripts/setup_slim_mimulus.py](scripts/setup_slim_mimulus.py) | Writes the requeue worker's recovery plan in the cluster deployment folder. |
 | [scripts/slim_mimulus_farm.sh](scripts/slim_mimulus_farm.sh) | Slurm array wrapper for the Farm cluster. |
 | [scripts/plot_slim_mimulus_cartoon.R](scripts/plot_slim_mimulus_cartoon.R) | Draws the figure above from a design folder. |
+| [scripts/slim_syn_gene_profile.py](scripts/slim_syn_gene_profile.py), [_farm.sh](scripts/slim_syn_gene_profile_farm.sh) | Synonymous π in 100 bp bins along each gene, and its Slurm array wrapper. |
+| [scripts/plot_slim_syn_gene_profile.R](scripts/plot_slim_syn_gene_profile.R) | Plots synonymous π against distance from the TSS. |
 
 To build the design (the crossover table that shapes the gene profile is not distributed with this repository):
 
@@ -88,6 +107,16 @@ sbatch --array=0-59 -p low -A jrigrp -c 1 --mem=32G -t 2-00:00:00 --requeue \
 
 Each completed replicate writes a `.trees`, a windowed `.tsv` of π and recombination rate, and a `.qc.json`.
 
+The gene profiles run as a second array. Each task starts after the matching simulation task succeeds:
+
+```bash
+sbatch --array=0-59 --dependency=aftercorr:SIMULATION_JOB_ID -p low -A jrigrp -c 1 --mem=16G \
+    -t 0-06:00:00 --requeue -J syn-gene-profile -o logs/syn_%A_%a.out -e logs/syn_%A_%a.err \
+    scripts/slim_syn_gene_profile_farm.sh
+Rscript --vanilla scripts/plot_slim_syn_gene_profile.R syn_gene_profile/completed \
+    results/linked_selection_syn_gene_profile
+```
+
 ## Status
 
-Ten replicates of all six conditions were submitted on 2026-11-11 (Farm array 40587738). A run takes roughly 12–25 hours.
+Ten replicates of all six conditions were submitted on 2026-11-11 (Farm array 40587738). A run takes roughly 12–25 hours. The synonymous gene-profile array (40587978) waits on it, task by task.
