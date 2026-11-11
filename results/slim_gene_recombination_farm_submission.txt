@@ -1,0 +1,25 @@
+Farm submission, 2026-11-06
+SSH: farm (jri@farm.hpc.ucdavis.edu)
+Experiment directory: /quobyte/jrigrp/jri/finemap_slim_200_20261106
+Partition: low
+Account: jrigrp
+Simulation array: 40481108, tasks 0-19, at most 10 concurrent
+Plotting job: 40481109, depends on successful completion of the whole array
+Resources per simulation: 1 CPU, 16 GB RAM, 24 hour time limit
+Model: 200 genes of 5 kb on a 10 Mb chromosome; N=5000; 50000 generations
+Replicates: 10 broad-map and 10 gene-hotspot
+Results: /quobyte/jrigrp/jri/finemap_slim_200_20261106/results
+Logs: /quobyte/jrigrp/jri/finemap_slim_200_20261106/logs
+Environment: /quobyte/jrigrp/jri/finemap_slim_200_20261106/env
+Cluster smoke tests: both scenarios and PNG/PDF plot generation passed
+Local production process group 77943 stopped after successful Farm submission.
+
+Check jobs:
+ssh farm 'squeue -j 40481108,40481109'
+
+Check final job accounting:
+ssh farm 'sacct -j 40481108,40481109 --format=JobID,State,ExitCode,Elapsed,MaxRSS'
+
+Final plots (produced only after all replicates succeed):
+/quobyte/jrigrp/jri/finemap_slim_200_20261106/results/diversity_vs_recombination.png
+/quobyte/jrigrp/jri/finemap_slim_200_20261106/results/diversity_vs_recombination.pdf

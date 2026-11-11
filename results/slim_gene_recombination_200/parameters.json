@@ -1,0 +1,60 @@
+{
+  "gene_total": 200,
+  "N": 5000,
+  "theta": 0.02,
+  "mu": 1e-06,
+  "generations": 50000,
+  "replicates": 10,
+  "length": 10000000,
+  "window": 10000,
+  "gamma_mean_s": -0.01,
+  "gamma_shape": 0.2,
+  "dominance": 0.5,
+  "synonymous_fraction": 0.25,
+  "sample_diploids": 100,
+  "hotspot_length": 500,
+  "hotspot_rate": 9.499999049999999e-05,
+  "hotspot_fraction": 0.95,
+  "broad_rates": [
+    4.500046575486714e-06,
+    4.5000465754867135e-07,
+    4.500046575486713e-08,
+    4.500046575486712e-09,
+    4.500046575486713e-10,
+    4.500046575486713e-10,
+    4.500046575486712e-09,
+    4.500046575486713e-08,
+    4.5000465754867135e-07,
+    4.500046575486714e-06
+  ],
+  "gene_counts": {
+    "broad": [
+      20,
+      20,
+      20,
+      20,
+      20,
+      20,
+      20,
+      20,
+      20,
+      20
+    ],
+    "hotspots": [
+      92,
+      8,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      8,
+      92
+    ]
+  },
+  "total_cM": 999.9999,
+  "coordinate_convention": "0-based half-open in BED and results",
+  "model": "fractional coding opportunities; WF census N used as nominal Ne",
+  "seeds": "SLiM: 172900 + scenario_index*10000 + replicate; overlays: seed+1000000"
+}
