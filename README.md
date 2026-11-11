@@ -105,7 +105,7 @@ An attempt to relate π to distance from recombination hotspots instead establis
 
 ## Simulations
 
-Forward simulations in SLiM test how the fine-scale recombination landscape changes linked selection. One experiment compares a map that concentrates crossovers around genes, mimicking *Mimulus*, with a diffuse map that has the same cM in every Mb. Design, recombination map and parameters: [SLIM_MIMULUS.md](SLIM_MIMULUS.md).
+Forward simulations in SLiM test how the fine-scale recombination landscape changes linked selection. One experiment compares a map that concentrates crossovers around genes, mimicking *Mimulus*, with a diffuse map that has the same cM in every Mb. Design, recombination map and parameters: [LINKED_SELECTION_SIMULATIONS.md](LINKED_SELECTION_SIMULATIONS.md).
 
 ## Acknowledgements
 

@@ -1,4 +1,4 @@
-# SLiM simulations: recombination landscape and linked selection
+# Linked selection simulations
 
 ## Purpose
 
