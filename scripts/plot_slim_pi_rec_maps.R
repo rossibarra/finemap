@@ -3,10 +3,14 @@
 # Rows: map. Columns: selection strengths that have results for both maps.
 # Curves are the shared fit pi(r) = theta_hat * exp(-u_hat / r) from slim_fit_helpers.R.
 # Input: a folder of CONDITION/replicate_XX.tsv runner tables (success/factorial).
-# Usage: Rscript --vanilla scripts/plot_slim_pi_rec_maps.R WINDOWS_DIR OUTPUT_PREFIX
+# Optional WINDOW_BP (multiple of 10 kb) merges runner windows: pi per class is
+# opportunity-weighted, rate is the mean over the merged window.
+# Usage: Rscript --vanilla scripts/plot_slim_pi_rec_maps.R WINDOWS_DIR OUTPUT_PREFIX [WINDOW_BP]
 args <- commandArgs(trailingOnly = TRUE)
-stopifnot(length(args) == 2)
+stopifnot(length(args) %in% 2:3)
 root <- args[1]; prefix <- args[2]
+WINDOW <- if (length(args) == 3) as.integer(args[3]) else 10000L
+stopifnot(WINDOW >= 10000, WINDOW %% 10000 == 0, 1e7 %% WINDOW == 0)
 dir.create(dirname(prefix), recursive = TRUE, showWarnings = FALSE)
 script_dir <- dirname(sub('^--file=', '', grep('^--file=', commandArgs(), value = TRUE)))
 source(file.path(script_dir, 'slim_fit_helpers.R'))
@@ -21,7 +25,16 @@ read_condition <- function(condition) {
   if (!length(files)) return(NULL)
   d <- do.call(rbind, lapply(files, read.delim))
   stopifnot(nrow(d) == 1000 * length(files), all(d$scenario == condition))
-  d
+  if (WINDOW == 10000) return(d)
+  d$block <- d$start %/% WINDOW
+  out <- aggregate(cbind(recombination_rate) ~ scenario + replicate + block, d, mean)
+  for (k in names(CLASSES)) {
+    opp <- d[[paste0(k, '_opportunities')]]
+    num <- ifelse(opp > 0, d[[paste0('pi_', k)]] * opp, 0)
+    agg <- aggregate(cbind(num = num, opp = opp) ~ scenario + replicate + block, cbind(d[c('scenario', 'replicate', 'block')], num = num, opp = opp), sum)
+    out[[paste0('pi_', k)]] <- ifelse(agg$opp > 0, agg$num / agg$opp, NaN)[match(paste(out$replicate, out$block), paste(agg$replicate, agg$block))]
+  }
+  out
 }
 conditions <- as.vector(outer(names(STRENGTHS), names(MAPS), paste, sep = '_'))
 data <- Filter(Negate(is.null), setNames(lapply(conditions, read_condition), conditions))
@@ -50,7 +63,7 @@ draw <- function() {
     mtext(paste(reps[cond], 'replicates'), side = 3, line = .15, adj = 1, cex = .65, col = '#555555')
   }
   mtext('Diversity vs local recombination: diffuse vs Mimulus map', side = 3, outer = TRUE, line = 2, cex = 1.2)
-  mtext('Same genes and per-Mb cM in both maps; h = 0.25; 10 kb windows', side = 3, outer = TRUE, line = .65, cex = .9)
+  mtext(sprintf('Same genes and per-Mb cM in both maps; h = 0.25; %g kb windows', WINDOW / 1000), side = 3, outer = TRUE, line = .65, cex = .9)
   mtext(MAPS, side = 2, outer = TRUE, at = c(.75, .25), line = 1.4, las = 0, font = 2, cex = .95)
   mtext('Recombination rate in window (cM/Mb)', side = 1, outer = TRUE, line = .55, cex = .95)
   par(fig = c(0, 1, 0, 1), new = TRUE, mar = c(0, 0, 0, 0), oma = c(0, 0, 0, 0), xpd = NA)
