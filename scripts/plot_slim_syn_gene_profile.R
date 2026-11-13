@@ -29,6 +29,9 @@ read_condition <- function(condition) {
 conditions <- as.vector(outer(names(STRENGTHS), names(MAPS), paste, sep = '_'))
 data <- Filter(Negate(is.null), setNames(lapply(conditions, read_condition), conditions))
 stopifnot(length(data) > 0)
+# Draw only selection strengths with both maps present (allows partial results).
+STRENGTHS <- STRENGTHS[sapply(names(STRENGTHS), function(x) all(paste(x, names(MAPS), sep = '_') %in% names(data)))]
+stopifnot(length(STRENGTHS) > 0)
 counts <- sapply(data, function(d) length(unique(d$replicate)))
 cat('Replicates per condition:\n'); print(counts)
 
@@ -53,11 +56,11 @@ ylim <- range(THETA, unlist(lapply(curves, function(x) c(x$lower, x$upper))),
 ylim <- ylim + c(-1, 1) * diff(ylim) * .05
 
 draw <- function() {
-  par(mfrow = c(2, 3), mar = c(3.2, 4.6, 2.4, .8), oma = c(3.4, 2.6, 3.6, .5),
+  par(mfrow = c(2, length(STRENGTHS)), mar = c(3.2, 4.6, 2.4, .8), oma = c(3.4, 2.6, 3.6, .5),
       mgp = c(3.2, .6, 0), las = 1, tcl = -.3, cex = .9)
   for (cl in names(CLASSES)) for (s in names(STRENGTHS)) {
     plot(NA, xlim = c(0, 5), ylim = ylim, xaxs = 'i', axes = FALSE, xlab = '',
-         ylab = if (s == 'weak') expression(pi[syn]) else '')
+         ylab = if (s == names(STRENGTHS)[1]) expression(pi[syn]) else '')
     abline(h = axTicks(2), col = GRID, lwd = .7)
     abline(h = THETA, lty = 3, col = INK)
     for (m in names(MAPS)) {
@@ -75,7 +78,7 @@ draw <- function() {
     axis(1, at = 0:5, labels = c('TSS', 1:4, 'TES'), lwd = .7)
     axis(2, lwd = 0, lwd.ticks = .7)
     if (cl == 'dense') title(STRENGTHS[s], cex.main = 1.05)
-    if (s == 'weak') mtext(CLASS_LABEL[cl], side = 2, line = 5.2, las = 0, font = 2, cex = .85)
+    if (s == names(STRENGTHS)[1]) mtext(CLASS_LABEL[cl], side = 2, line = 5.2, las = 0, font = 2, cex = .85)
   }
   mtext('Synonymous diversity along genes: diffuse vs Mimulus recombination', side = 3, outer = TRUE,
         line = 1.9, cex = 1.15, font = 2)
@@ -89,7 +92,8 @@ draw <- function() {
          cex = .85, inset = .005, text.width = strwidth(labels, cex = .85))
 }
 
-pdf(paste0(prefix, '.pdf'), width = 12, height = 7.5, useDingbats = FALSE); draw(); invisible(dev.off())
-png(paste0(prefix, '.png'), width = 2640, height = 1650, res = 220, type = 'quartz'); draw(); invisible(dev.off())
+W <- 2 + 3.4 * length(STRENGTHS)
+pdf(paste0(prefix, '.pdf'), width = W, height = 7.5, useDingbats = FALSE); draw(); invisible(dev.off())
+png(paste0(prefix, '.png'), width = round(W * 220), height = 1650, res = 220, type = 'quartz'); draw(); invisible(dev.off())
 write.table(do.call(rbind, curves), paste0(prefix, '_curves.tsv'), sep = '\t', quote = FALSE, row.names = FALSE)
 cat('Wrote', prefix, '\n')
