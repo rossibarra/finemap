@@ -67,9 +67,9 @@ def read_windows(path, chrom_prefix):
 
 
 def open_vcf(path):
-    """Stream a (possibly non-BGZF) gzipped VCF through system gzip."""
+    """Stream a VCF through system gzip: gzipped (BGZF or not) or plain text."""
     return subprocess.Popen(
-        ["gzip", "-dc", path], stdout=subprocess.PIPE, bufsize=1 << 22
+        ["gzip", "-dcf", path], stdout=subprocess.PIPE, bufsize=1 << 22
     )
 
 
@@ -98,6 +98,26 @@ def load_restrict(path, key):
     if not out:
         sys.exit(f"{path}: no arrays ending in {suffix!r}")
     return out
+
+
+def load_deletion_correction(path, n_samples):
+    """Return c indexed by missing count m (0..n), from deletion_pi_correction.py.
+
+    Treating every missing call as a neutral derived deletion carried by the m
+    missing haplotypes, E[diffs] = theta * pairs * c(m, n); dividing a site's
+    diffs by c(m, n) makes the ratio-of-sums pi unbiased under that model.
+    """
+    if path is None:
+        return None
+    c = np.full(n_samples + 1, np.nan)
+    with open(path) as fh:
+        next(fh)
+        for line in fh:
+            m, n, val = line.split("\t")[:3]
+            if int(n) != n_samples:
+                sys.exit(f"{path}: table is for n={n}, population has {n_samples} samples")
+            c[int(m)] = float(val)
+    return c
 
 
 def parse_records_fast(lines, n_samples, chrom_seen, path):
@@ -218,12 +238,13 @@ def parse_records(lines, n_samples, chrom_seen, path):
 
 
 def process_vcf(path, pop_index, windows, window_size, chunk_bytes, progress,
-                restrict=None):
+                restrict=None, chrom_prefix="", sites=None, correction=None):
     """Accumulate diffs/comparisons/sites per population per window."""
     proc = open_vcf(path)
     try:
         result = accumulate_stream(proc.stdout, path, pop_index, windows,
-                                   chunk_bytes, progress, restrict)
+                                   chunk_bytes, progress, restrict, chrom_prefix, sites,
+                                   correction)
         if proc.wait() != 0:
             sys.exit(f"gzip failed on {path}")
         return result
@@ -235,7 +256,11 @@ def process_vcf(path, pop_index, windows, window_size, chunk_bytes, progress,
 
 
 def accumulate_stream(stream, path, pop_index, windows, chunk_bytes, progress,
-                      restrict=None):
+                      restrict=None, chrom_prefix="", sites=None, correction=None):
+    """chrom_prefix is prepended to the VCF's chromosome name (e.g. '1' -> 'chr1')
+    before looking it up in the windows and restrict tables and in the output.
+    If sites is a list, per-site (pos, diffs, pairs) arrays for informative
+    sites of the single population are appended to it."""
     samples = parse_header(stream)
     n_samples = len(samples)
     if not samples or len(set(samples)) != n_samples:
@@ -249,8 +274,11 @@ def accumulate_stream(stream, path, pop_index, windows, chunk_bytes, progress,
             sys.exit(f"{path}: samples not in VCF: {', '.join(missing)}")
         offsets[pop] = np.array([samples.index(s) for s in names], dtype=np.int64)
 
+    if sites is not None and len(pop_index) != 1:
+        sys.exit("--sites-out needs exactly one population")
     acc = {}
     chrom_seen = None
+    name = None
     n_lines = 0
 
     while True:
@@ -261,9 +289,10 @@ def accumulate_stream(stream, path, pop_index, windows, chunk_bytes, progress,
         chrom, pos, codes = parse_records(lines, n_samples, chrom_seen, path)
         if chrom_seen is None:
             chrom_seen = chrom
-            if chrom not in windows:
-                sys.exit(f"{path}: chromosome {chrom} absent from the windows BED")
-            n_win = len(windows[chrom][0])
+            name = chrom_prefix + chrom
+            if name not in windows:
+                sys.exit(f"{path}: chromosome {name} absent from the windows BED")
+            n_win = len(windows[name][0])
             for pop in pop_index:
                 acc[pop] = {
                     "diffs": np.zeros(n_win),
@@ -271,14 +300,14 @@ def accumulate_stream(stream, path, pop_index, windows, chunk_bytes, progress,
                     "sites": np.zeros(n_win),
                 }
         called = codes >= 0
-        starts, ends = windows[chrom]
+        starts, ends = windows[name]
         win = np.searchsorted(starts, pos - 1, side="right") - 1
         if np.any(win < 0) or np.any(pos > ends[win]):
             sys.exit(f"{path}: VCF position outside windows BED")
         if restrict is not None:
             # Membership test against the sorted position list for this chromosome,
             # rather than a per-chromosome boolean mask of ~300M elements.
-            target = restrict.get(chrom_seen)
+            target = restrict.get(name)
             if target is None or target.size == 0:
                 keep = np.zeros(len(pos), dtype=bool)
             else:
@@ -305,21 +334,28 @@ def accumulate_stream(stream, path, pop_index, windows, chunk_bytes, progress,
             diffs = (n * n - sumsq) // 2
             pairs = n * (n - 1) // 2
             informative = n >= 2
+            if correction is not None:
+                c = correction[len(idx) - n]
+                if np.any(np.isnan(c[informative])):
+                    sys.exit(f"{path}: no deletion correction for some missing counts")
+                diffs = np.where(informative, diffs / np.where(informative, c, 1), 0.0)
 
             a = acc[pop]
             a["diffs"] += np.bincount(win, weights=diffs, minlength=n_win)
             a["pairs"] += np.bincount(win, weights=pairs, minlength=n_win)
             a["sites"] += np.bincount(win[informative], minlength=n_win)
+            if sites is not None:
+                sites.append((pos[informative], diffs[informative], pairs[informative]))
 
         n_lines += len(lines)
         if progress:
             print(f"  {chrom}: {n_lines:,} sites", end="\r", file=sys.stderr)
 
     if progress:
-        print(f"  {chrom_seen}: {n_lines:,} sites", file=sys.stderr)
+        print(f"  {name}: {n_lines:,} sites", file=sys.stderr)
     if chrom_seen is None:
         sys.exit(f"{path}: VCF contains no records")
-    return chrom_seen, acc
+    return name, acc
 
 
 def self_test():
@@ -350,7 +386,15 @@ def self_test():
         ("mixed chunk", rec(1, "GT", "0", "1", "1") + rec(2, "GT:DP", "0:1", "0:2", "1:3"),
          (4, 6)),
     ]
+    # VCF '1' looked up as 'chr1' via the prefix option.
+    stream = io.BytesIO((header + rec(5, "GT", "0", "1", ".").replace("chr1", "1", 1)).encode())
+    sites = []
+    name, acc = accumulate_stream(stream, "self-test", {"p": ["a", "b", "c"]}, windows,
+                                  1 << 20, False, chrom_prefix="chr", sites=sites)
     failed = 0
+    if name != "chr1" or int(acc["p"]["diffs"][0]) != 1 or sites[0][0].tolist() != [5]:
+        print("FAIL chrom prefix / sites-out", file=sys.stderr)
+        failed += 1
     for name, records, want in checks:
         got = run(records)
         if got != want:
@@ -393,6 +437,16 @@ def main():
                                        "only those sites contribute to pi")
     ap.add_argument("--restrict-key", default="4D",
                     help="array suffix inside --restrict (default 4D)")
+    ap.add_argument("--vcf-chrom-prefix", default="",
+                    help="prepend to VCF chromosome names, e.g. 'chr' maps VCF '1' to "
+                         "'chr1' in the windows, restrict arrays and output")
+    ap.add_argument("--sites-out",
+                    help="npz of per-site '<chrom>_pos', '_diffs', '_pairs' arrays for "
+                         "sites with >= 2 calls (one population only)")
+    ap.add_argument("--deletion-correction",
+                    help="TSV from deletion_pi_correction.py: divide each site's pairwise "
+                         "differences by c(missing, n), treating missing calls as a derived "
+                         "deletion (one population only)")
     ap.add_argument("--chunk-bytes", type=int, default=1 << 24)
     ap.add_argument("--quiet", action="store_true")
     args = ap.parse_args()
@@ -401,6 +455,12 @@ def main():
     pops = read_populations(args.populations)
     windows = read_windows(args.windows, prefix)
     restrict = load_restrict(args.restrict, args.restrict_key)
+    correction = None
+    if args.deletion_correction:
+        if len(pops) != 1:
+            sys.exit("--deletion-correction needs exactly one population")
+        correction = load_deletion_correction(args.deletion_correction,
+                                              len(next(iter(pops.values()))))
     if restrict is not None and not args.quiet:
         total = sum(a.size for a in restrict.values())
         print(f"restricting to {total:,} {args.restrict_key} sites", file=sys.stderr)
@@ -409,14 +469,22 @@ def main():
         sizes = ", ".join(f"{p} n={len(s)}" for p, s in pops.items())
         print(f"populations: {sizes}", file=sys.stderr)
 
+    site_arrays = {}
     with open(args.out, "w") as out:
         out.write("pop\tchromosome\twindow_pos_1\twindow_pos_2\tavg_pi"
                   "\tno_sites\tcount_diffs\tcount_comparisons\n")
         for path in args.vcf:
             if not args.quiet:
                 print(f"{path}", file=sys.stderr)
+            sites = [] if args.sites_out else None
             chrom, acc = process_vcf(path, pops, windows, args.window_size,
-                                     args.chunk_bytes, not args.quiet, restrict)
+                                     args.chunk_bytes, not args.quiet, restrict,
+                                     args.vcf_chrom_prefix, sites, correction)
+            if sites is not None:
+                for i, key in enumerate(("pos", "diffs", "pairs")):
+                    parts = [s[i] for s in sites]
+                    site_arrays[f"{chrom}_{key}"] = (np.concatenate(parts) if parts
+                                                     else np.zeros(0, np.int64))
             starts, ends = windows[chrom]
             for pop in pops:
                 a = acc[pop]
@@ -426,10 +494,12 @@ def main():
                     value = "NA" if np.isnan(pi[i]) else f"{pi[i]:.8g}"
                     out.write(
                         f"{pop}\t{chrom}\t{starts[i] + 1}\t{ends[i]}\t{value}"
-                        f"\t{int(a['sites'][i])}\t{int(a['diffs'][i])}"
+                        f"\t{int(a['sites'][i])}\t{a['diffs'][i]:.10g}"
                         f"\t{int(a['pairs'][i])}\n"
                     )
 
+    if args.sites_out:
+        np.savez_compressed(args.sites_out, **site_arrays)
     if not args.quiet:
         print(f"wrote {args.out}", file=sys.stderr)
 
