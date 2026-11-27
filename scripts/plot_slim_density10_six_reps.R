@@ -25,9 +25,7 @@ for(condition in conditions) {
 # Reuse the exact approved least-squares fitting function, without executing its CLI.
 script_arg <- grep("^--file=",commandArgs(),value=TRUE)
 script_dir <- dirname(sub("^--file=","",script_arg))
-for(expr in parse(file.path(script_dir,"plot_slim_final.R"))) {
-  if(is.call(expr) && identical(expr[[1]],as.name("<-")) && identical(expr[[2]],as.name("fit_class"))) eval(expr)
-}
+source(file.path(script_dir,"slim_fit_helpers.R"))
 stopifnot(exists("fit_class"))
 models <- lapply(data,function(d) setNames(lapply(classes,function(c)fit_class(d,c)),classes))
 xrange <- range(unlist(lapply(data,function(d)d$recombination_rate*1e8)))

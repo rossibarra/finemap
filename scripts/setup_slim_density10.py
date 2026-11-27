@@ -16,7 +16,7 @@ for task in tasks:
                      replicate=task['replicate'], task=task['task_id'],
                      source_folder=str(folder), config=str(folder / 'parameters.json'),
                      tasks_file=str(inputs / 'tasks.json'),
-                     driver=str(root / 'scripts' / 'slim_factorial_density10.py')))
+                     driver=str(root / 'scripts' / 'slim_density10_checkpoint.py')))
 with (root / 'recovery_plan.json').open('x') as handle:
     json.dump(plan, handle, indent=2)
 print('Prepared 90 restart-safe tasks; completed outputs go to success/factorial.')

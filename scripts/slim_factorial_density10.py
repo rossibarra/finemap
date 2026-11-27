@@ -7,7 +7,7 @@ import subprocess
 import tempfile
 import time
 import numpy as np
-from run_slim_gene_recombination_200 import analyze, write_rows
+from slim_analysis_common import analyze, write_rows
 
 L = 10_000_000
 MB = 1_000_000

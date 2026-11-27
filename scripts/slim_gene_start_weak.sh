@@ -1,9 +1,9 @@
 #!/bin/bash -l
 set -euo pipefail
 module load conda
-conda activate /quobyte/jrigrp/jri/finemap_slim_200_20261106/env
+conda activate /quobyte/jrigrp/jri/envs/finemap_slim
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
-root=/quobyte/jrigrp/jri/finemap_factorial_density10_20261108
+root=/quobyte/jrigrp/jri/projects/finemap/finemap_factorial_density10_20261108
 # Each requeue gets a fresh output directory; completed result files are never overwritten.
 attempt=$(mktemp -d "$root/gene_start_weak_analysis/attempts/${SLURM_ARRAY_TASK_ID}_XXXXXX")
 python -u "$root/scripts/slim_gene_start_weak.py" --root "$root" --out "$attempt" --task "$SLURM_ARRAY_TASK_ID"

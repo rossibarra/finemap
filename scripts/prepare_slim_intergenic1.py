@@ -3,7 +3,7 @@
 import argparse, json, shutil
 from pathlib import Path
 import numpy as np
-from run_slim_gene_recombination_200 import write_rows
+from slim_analysis_common import write_rows
 p=argparse.ArgumentParser(); p.add_argument('--source',type=Path,required=True); p.add_argument('--out',type=Path,required=True)
 a=p.parse_args(); out=a.out.resolve(); out.mkdir(parents=True,exist_ok=False)
 L=10_000_000

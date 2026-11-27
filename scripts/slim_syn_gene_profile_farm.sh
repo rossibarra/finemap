@@ -4,7 +4,7 @@
 # syn_gene_profile/completed/CONDITION/ and never overwritten.
 set -euo pipefail
 module load conda
-conda activate /quobyte/jrigrp/jri/finemap_slim_200_20261106/env
+conda activate /quobyte/jrigrp/jri/envs/finemap_slim
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
 root=$PWD
 mkdir -p "$root/syn_gene_profile/attempts"

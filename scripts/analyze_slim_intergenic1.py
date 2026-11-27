@@ -1,6 +1,6 @@
 """Diversity with selected intergenic bases kept separate from neutral intergenic bases."""
 import numpy as np
-from run_slim_gene_recombination_200 import write_rows
+from slim_analysis_common import write_rows
 
 def analyze(tree_path,folder,config,seed):
  import msprime,pyslim,tskit
